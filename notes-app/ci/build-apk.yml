@@ -1,0 +1,58 @@
+# Build a downloadable APK and attach it to a GitHub Release.
+#
+# THIS IS A TEMPLATE. It does NOT belong in silly-little-games (a web-games
+# repo). When you extract this scaffold into its own repo, copy this file to
+# .github/workflows/build-apk.yml there. Do not add it to this repo's workflows.
+#
+# Result: pushing a tag like `v0.1.0` produces a Release with notes-debug.apk
+# attached — the "click a link and download it" deliverable. Debug-signed so it
+# installs without a Play account (enable "install unknown apps" on the phone).
+#
+# For a release-signed build, add a keystore as repo secrets and swap
+# assembleDebug -> assembleRelease with the signing config.
+
+name: build-apk
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write # required to create the Release and upload the APK asset
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Install JS deps
+        run: npm ci
+
+      - name: Assemble debug APK
+        run: ./gradlew assembleDebug
+        working-directory: android
+
+      - name: Rename APK
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk notes-${{ github.ref_name }}.apk
+
+      - name: Publish Release with APK
+        uses: softprops/action-gh-release@v2
+        with:
+          files: notes-${{ github.ref_name }}.apk
+          draft: false
+          generate_release_notes: true
